@@ -148,6 +148,8 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
 .log .n{color:var(--muted);font-size:.74rem}
 .log .d{min-width:0;display:flex;flex-direction:column;gap:2px;font-size:.82rem}
 .log .d i{font-family:var(--serif)}
+.logacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.minibtn{border:1px solid var(--rust);background:transparent;color:var(--rust);border-radius:999px;padding:4px 11px;font-size:.74rem}
 .empty{color:var(--muted);font-family:var(--serif);font-style:italic}
 .submit{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:12px}
 .submit ol{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px;font-size:.82rem}
@@ -232,6 +234,7 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
       <div class="streakhead"><p id="streakText"></p><span class="note" id="streakNote"></span></div>
       <div class="dots" id="dots" aria-hidden="true"></div>
       <div class="legend" id="legend"></div>
+      <button class="linkbtn" type="button" id="pastLink" style="align-self:flex-start">missed a check-in? add or edit a past night</button>
     </div>
   </main>
 
@@ -259,8 +262,8 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
       <div class="tablewrap"><table class="cmp" id="cmp"></table></div>
       <p class="note">baseline is your normal week. experiment is your 14 nights with a quiet hour.</p>
     </div>
-    <details class="fold">
-      <summary><span class="t">my nights</span><span class="chev" aria-hidden="true">▾</span></summary>
+    <details class="fold" id="nightsFold">
+      <summary><span class="t">my nights · add or edit</span><span class="chev" aria-hidden="true">▾</span></summary>
       <div class="foldbody"><ul class="log" id="log"></ul></div>
     </details>
     <div class="submit">
@@ -510,15 +513,18 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
     }
     return steps;
   }
-  function openFlow(kind){
-    var k=kind==="evening"?cur.ek:cur.mk;
+  function openFlow(kind,k){
+    if(!k)k=kind==="evening"?cur.ek:cur.mk;
     var saved=Object.assign({},(entry(k)[kind])||{});
     ["focus","mood","energy"].forEach(function(f){if(saved[f]!=null)saved[f]=String(saved[f])});
     F={kind:kind,k:k,steps:buildSteps(kind,k),i:0,A:saved};
     $("flow").hidden=false;document.documentElement.style.overflow="hidden";renderStep();
   }
   function closeFlow(){$("flow").hidden=true;document.documentElement.style.overflow="";F=null;renderToday();renderInsights()}
-  function ctxLine(){var ph=phaseOf(fromKey(F.k));return (F.kind==="evening"?"evening · ":"morning · about last night · ")+(ph.p==="experiment"?"day "+ph.n:ph.p==="baseline"?"baseline night "+ph.n:fmtMD(fromKey(F.k)))}
+  function isPast(){return F.k!==(F.kind==="evening"?cur.ek:cur.mk)}
+  function ctxLine(){var ph=phaseOf(fromKey(F.k)),d=fromKey(F.k);
+    if(isPast())return (F.kind==="evening"?"evening of "+fmtShort(d):"morning after "+fmtShort(d))+" · "+(ph.p==="experiment"?"day "+ph.n:ph.p==="baseline"?"baseline night "+ph.n:"test");
+    return (F.kind==="evening"?"evening · ":"morning · about last night · ")+(ph.p==="experiment"?"day "+ph.n:ph.p==="baseline"?"baseline night "+ph.n:fmtMD(fromKey(F.k)))}
   function flowTop(inner,showBack){
     var top=el("div","flowtop");
     var back=el("button","iconbtn");back.type="button";back.setAttribute("aria-label",showBack?"back":"close");
@@ -554,6 +560,7 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
         box.appendChild(b);
       });
       inner.appendChild(box);
+      if(F.A[s.id]!=null&&F.A[s.id]!==""){var kn=el("button","linkbtn","keep this answer · next");kn.type="button";kn.style.alignSelf="center";kn.addEventListener("click",next);inner.appendChild(kn)}
     }else if(s.type==="time"){
       var tb=el("div","timebox");var inp=el("input");inp.type="time";inp.id="flowTime";inp.value=F.A[s.id]||(s.id==="slept"?S.bedtime:"");inp.setAttribute("aria-labelledby","flowQ");
       tb.appendChild(inp);inner.appendChild(tb);
@@ -579,6 +586,7 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
       if(ph.p==="experiment"){dots=true;title=A.kept==="yes"?"you kept your quiet hour.":A.kept==="partly"?"partly counts.":"thanks for being honest.";msg=A.kept==="no"?"tonight's a new night. have a beautiful, blessed day.":"have a beautiful, blessed day."}
       else{title="baseline night logged.";msg="have a beautiful, blessed day.";if(!still)confetti(40)}
     }
+    if(isPast()){title=F.kind==="evening"?"evening updated.":"morning updated.";msg="saved to "+nightName(F.k)+". your streak and insights are updated."}
     var inner=$("flowInner");inner.innerHTML="";inner.className="inner fin";
     var ck=el("div","check");ck.innerHTML=ICON.check;inner.appendChild(ck);
     inner.appendChild(el("h2","q",title));
@@ -695,17 +703,25 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
   }
   function renderLog(){
     var ul=$("log");ul.innerHTML="";
-    var keys=Object.keys(S.days).sort().reverse();
-    if(!keys.length){var li=el("li");li.style.display="block";li.appendChild(el("p","empty","your first check-in will show up here."));ul.appendChild(li);return}
+    var set={};Object.keys(S.days).forEach(function(k){set[k]=1});
+    var stop=dayDiff(new Date(),addDays(EXP_START,DAYS))>0?addDays(EXP_START,DAYS-1):fromKey(cur.ek);
+    for(var d0=new Date(BASE_START);d0<=stop;d0=addDays(d0,1))set[key(d0)]=1;
+    var keys=Object.keys(set).filter(function(k){return k<=cur.ek}).sort().reverse();
+    if(!keys.length){var li0=el("li");li0.style.display="block";li0.appendChild(el("p","empty","your first check-in will show up here."));ul.appendChild(li0);return}
     keys.forEach(function(k){
-      var e=S.days[k],li=el("li"),d=el("div","d");
-      li.appendChild(el("div","n",nightName(k)));
+      var e=S.days[k]||{},li=el("li"),d=el("div","d");
+      var nn=el("div","n",nightName(k));nn.appendChild(el("div",null,fmtShort(fromKey(k))));li.appendChild(nn);
       var ev=e.evening,m=e.morning;
       if(ev&&ev.focus!=null){d.appendChild(el("div",null,"focus "+ev.focus+" · mood "+ev.mood+" · energy "+ev.energy+" (of 6)"));if(ev.note)d.appendChild(el("i",null,ev.note))}
       if(m){
         if(m.kept)d.appendChild(el("div",null,"quiet hour: "+({yes:"kept",partly:"partly",no:"not really"}[m.kept])));
         d.appendChild(el("div","note","sleep "+fmtHM(sleepHrs(m))+" · woke "+(m.wakeups||"?")+"× · refreshed "+(m.refreshed||"?")+"/5"));
-      }else d.appendChild(el("div","note","morning check-in still to come"));
+      }else if(k!==cur.ek)d.appendChild(el("div","note","no morning check-in yet"));
+      if(!(ev&&ev.focus!=null)&&k!==cur.ek)d.appendChild(el("div","note","no evening check-in yet"));
+      var acts=el("div","logacts");
+      var eb=el("button","minibtn",(ev&&ev.focus!=null?"edit":"add")+" evening");eb.type="button";eb.addEventListener("click",function(){openFlow("evening",k)});acts.appendChild(eb);
+      if(k!==cur.ek){var mb=el("button","minibtn",(m&&m.refreshed?"edit":"add")+" morning");mb.type="button";mb.addEventListener("click",function(){openFlow("morning",k)});acts.appendChild(mb)}
+      d.appendChild(acts);
       li.appendChild(d);ul.appendChild(li);
     });
   }
@@ -728,6 +744,7 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
     try{navigator.clipboard.writeText(t).then(function(){$("xToast").textContent="copied. now tap submit on form and paste it in."},fb)}catch(e){fb()}
   });
 
+  $("pastLink").addEventListener("click",function(){showView("vInsights");$("nightsFold").open=true;setTimeout(function(){try{$("nightsFold").scrollIntoView({behavior:reduced()?"auto":"smooth",block:"start"})}catch(e){}},50)});
   // ---- tabs ----
   var tabs=document.querySelectorAll(".tabbar button");
   function showView(id){
