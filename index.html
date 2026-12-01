@@ -81,6 +81,29 @@ button{cursor:pointer}
 .dots span.logged{background:var(--muted);border-color:var(--muted)}
 .dots span.today{outline:2px solid var(--rust);outline-offset:2px}
 .dots.base{--n:6;max-width:14rem}
+.monthbar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.monthbar h2{font-size:1.35rem}
+.monthbar .iconbtn{width:34px;height:34px}
+.monthbar .iconbtn:disabled{opacity:.35;cursor:default}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;width:100%}
+.cal b{font-weight:400;font-size:.66rem;color:var(--muted);text-align:center}
+.cal span{aspect-ratio:1;max-width:100%;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:.68rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.cal span.blank{border:0;background:none}
+.cal span.full{background:var(--lav);border-color:var(--lav);color:var(--on-lav)}
+.cal span.half{background:linear-gradient(90deg,var(--rust) 50%,var(--surface) 50%);border-color:var(--rust);color:var(--ink)}
+.cal span.logged{background:var(--muted);border-color:var(--muted);color:var(--surface)}
+.cal span.future{opacity:.4}
+.cal span.today{outline:2px solid var(--rust);outline-offset:2px}
+.cal span.pop{animation:pop .7s cubic-bezier(.3,1.6,.5,1)}
+.badge{display:flex;gap:14px;align-items:center;background:var(--rust);color:var(--on-rust);border-radius:24px;padding:16px 18px}
+.badge .medal{width:54px;height:54px;flex:none;border-radius:50%;background:var(--lav);display:grid;place-items:center}
+.badge .medal svg,.bigmedal svg{stroke:var(--on-lav);fill:none;stroke-width:1.5}
+.badge .medal svg{width:30px;height:30px}
+.badge h3{font-size:1.05rem;line-height:1.3}
+.badge .note{color:var(--on-rust);opacity:.85}
+.bigmedal{width:120px;height:120px;border-radius:50%;background:var(--lav);display:grid;place-items:center;box-shadow:0 0 0 10px var(--lav-soft)}
+.bigmedal svg{width:64px;height:64px}
+.pts{font-family:var(--serif);font-style:italic;font-size:1.4rem;color:var(--rust)}
 .dots span.pop{animation:pop .7s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{0%{transform:scale(.2)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.7rem;color:var(--muted);align-items:center}
@@ -203,7 +226,7 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
 .cheer{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;z-index:51;background:var(--lav);color:var(--on-lav);border-radius:999px;padding:12px 20px;font-family:var(--serif);font-style:italic;font-size:1rem;max-width:calc(100% - 32px);text-align:center;transition:opacity .3s,transform .3s;pointer-events:none}
 .cheer.show{opacity:1;transform:translate(-50%,0)}
 .cheer.partly{background:var(--rust);color:var(--on-rust)}
-@media (prefers-reduced-motion:reduce){.dots span.pop{animation:none}.cheer,.ring .prog{transition:none}}
+@media (prefers-reduced-motion:reduce){.dots span.pop,.cal span.pop{animation:none}.cheer,.ring .prog{transition:none}}
 </style>
 
 <div class="app">
@@ -231,8 +254,13 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
     </div>
     <div class="cards" id="cards"></div>
     <div class="streak">
+      <div class="monthbar">
+        <button class="iconbtn" type="button" id="mPrev" aria-label="previous week"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h2 id="monthName">this week</h2>
+        <button class="iconbtn" type="button" id="mNext" aria-label="next week"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
       <div class="streakhead"><p id="streakText"></p><span class="note" id="streakNote"></span></div>
-      <div class="dots" id="dots" aria-hidden="true"></div>
+      <div class="cal" id="dots" aria-hidden="true"></div>
       <div class="legend" id="legend"></div>
       <button class="linkbtn" type="button" id="pastLink" style="align-self:flex-start">missed a check-in? add or edit a past night</button>
     </div>
@@ -255,19 +283,25 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
 
   <!-- INSIGHTS -->
   <main class="view" id="vInsights" hidden>
-    <div class="hello"><span class="eyebrow">insights</span><h1>your results</h1></div>
+    <div class="hello"><span class="eyebrow">insights</span><h1 id="insH">your results</h1></div>
+    <div class="summary" id="ptsCard">
+      <span class="eyebrow">badges &amp; points</span>
+      <p><span class="pts" id="ptsVal">0</span> <span class="note">points</span></p>
+      <div id="badgeList" class="view" style="gap:8px"></div>
+    </div>
     <div class="tiles" id="tiles"></div>
     <div class="summary">
-      <span class="eyebrow">before and after</span>
-      <div class="tablewrap"><table class="cmp" id="cmp"></table></div>
-      <p class="note">baseline is your normal week. experiment is your 14 nights with a quiet hour.</p>
+      <div class="monthbar">
+        <button class="iconbtn" type="button" id="iPrev" aria-label="previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h2 id="iMonth">month</h2>
+        <button class="iconbtn" type="button" id="iNext" aria-label="next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <p class="note" id="iMonthText"></p>
+      <div class="cal" id="calM" aria-hidden="true"></div>
+      <div class="legend" id="iLegend"></div>
     </div>
-    <details class="fold" id="nightsFold">
-      <summary><span class="t">my nights · add or edit</span><span class="chev" aria-hidden="true">▾</span></summary>
-      <div class="foldbody"><ul class="log" id="log"></ul></div>
-    </details>
-    <div class="submit">
-      <h2 style="font-size:1.25rem">share your results</h2>
+    <div class="submit" id="submitCard">
+      <h2 style="font-size:1.25rem" id="submitH">share your results</h2>
       <ol id="submitSteps"></ol>
       <div class="row">
         <button class="btn" type="button" id="exportBtn">1. copy my results</button>
@@ -276,6 +310,10 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
       <textarea id="exportBox" readonly hidden rows="6" aria-label="your results"></textarea>
       <div class="toast" id="xToast" role="status"></div>
     </div>
+    <details class="fold" id="nightsFold">
+      <summary><span class="t">my nights · add or edit</span><span class="chev" aria-hidden="true">▾</span></summary>
+      <div class="foldbody"><ul class="log" id="log"></ul></div>
+    </details>
   </main>
 </div>
 
@@ -300,7 +338,7 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
     <div class="field"><label for="sBed">my bedtime</label><input type="time" id="sBed" value="22:30"></div>
     <p class="note">your quiet hour is the hour before this bedtime.</p>
     <button class="btn" type="button" id="saveSettings">save</button>
-    <button class="linkbtn" type="button" id="aboutBtn" style="align-self:flex-start">about the boring experiment</button>
+    <button class="linkbtn" type="button" id="aboutBtn" style="align-self:flex-start">about quiet hours</button>
   </div>
 </div>
 
@@ -308,8 +346,8 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
 <div class="sheet" id="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle" hidden>
   <div class="inner">
     <div class="logo wlogo" role="img" aria-label="quiet hours"></div>
-    <h1 class="q" id="wTitle">welcome to <em>the boring experiment</em></h1>
-    <p>the last hour of your night belongs to <em>you</em>. for 14 nights, we're turning our phones off an hour before bed and filling that time with stretching, rest, and the people around us. you're joining a community going phone-free <em>together</em>.</p>
+    <h1 class="q" id="wTitle">welcome to <em>quiet hours</em></h1>
+    <p>the last hour of your night belongs to <em>you</em>. join the quiet hours community and turn off screens at least one hour before bed.</p>
     <ul class="timeline" id="timeline"></ul>
     <p class="starts" id="wStarts"></p>
     <div class="pair">
@@ -321,15 +359,25 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
   </div>
 </div>
 
+<div class="sheet" id="badgeSheet" role="dialog" aria-modal="true" aria-labelledby="bTitle" hidden>
+  <div class="inner fin">
+    <div class="bigmedal"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M8.5 9.2L6 3h4l2 4 2-4h4l-2.5 6.2"/><path d="M12 11.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/></svg></div>
+    <span class="ctx">new badge</span>
+    <h1 class="q" id="bTitle">i survived the boring experiment (vol 2)</h1>
+    <p class="pts">+20 points</p>
+    <p class="sub">thank you for being part of it. your badge and points are saved in insights. keep your quiet hour going to build your streak.</p>
+    <button class="btn wide" type="button" id="bGo">keep going</button>
+  </div>
+</div>
 <canvas id="confetti" aria-hidden="true"></canvas>
 <div class="cheer" id="cheer" role="status"></div>
 
 <script>
 (function(){
   // ---- experiment calendar (edit these for a new cohort) ----
-  var BASE_START = new Date(2026,10,9);   // baseline week: nights of nov 9–14
-  var EXP_START  = new Date(2026,10,15);  // experiment: nights of nov 15–28
-  var DAYS = 14;
+  // the boring experiment (vol 2) cohort dates
+  var C_BASE = new Date(2026,10,9), C_EXP = new Date(2026,10,15), DAYS = 14;
+  var BADGE_POINTS = 20;
   var FORM = "https://docs.google.com/forms/d/e/1FAIpQLSdFcPcEd2nLUR3-45nQB8YPC4EwR9EI7hKkCRk_BXNZHnBnMg/viewform";
 
   var MENU = {
@@ -356,7 +404,14 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
   var $=function(id){return document.getElementById(id)};
   function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 
-  var S={bedtime:load("bedtime","22:30"),name:load("name",""),mine:load("mine",[]),days:load("days",{}),promptOpen:false,promptI:0};
+  var S={bedtime:load("bedtime","22:30"),name:load("name",""),mine:load("mine",[]),days:load("days",{}),promptOpen:false,promptI:0,month:null};
+  // people who checked in during the experiment keep its calendar; everyone else gets their own baseline week
+  var COHORT=Object.keys(S.days).some(function(k){return k>="2026-11-09"&&k<="2026-11-28"});
+  var START=load("start",null);
+  if(!COHORT&&!START){START=key(sod(new Date()));save("start",START)}
+  var BASE_START,EXP_START;
+  function setCalendar(){BASE_START=COHORT?C_BASE:fromKey(START);EXP_START=COHORT?C_EXP:addDays(BASE_START,7)}
+  setCalendar();
 
   // ---- dates ----
   function pad(n){return String(n).padStart(2,"0")}
@@ -365,7 +420,7 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
   function fromKey(k){var p=k.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
   function addDays(d,n){var x=new Date(d);x.setDate(x.getDate()+n);return x}
   function dayDiff(a,b){return Math.round((sod(a)-sod(b))/864e5)}
-  var BASE_N=dayDiff(EXP_START,BASE_START);
+  function baseN(){return dayDiff(EXP_START,BASE_START)}
   function fmtClock(d){var h=d.getHours(),m=d.getMinutes(),ap=h>=12?"pm":"am";h=h%12||12;return h+":"+pad(m)+" "+ap}
   function fmtDur(ms){var s=Math.max(0,Math.round(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h>0?h+":"+pad(m)+":"+pad(x):pad(m)+":"+pad(x)}
   function fmtShort(d){return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}).toLowerCase()}
@@ -375,15 +430,16 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
 
   // phase of a night (the date the evening falls on)
   function phaseOf(d){
+    if(!COHORT)return {p:"after",n:dayDiff(d,BASE_START)+1};
     var e=dayDiff(d,EXP_START);
-    if(e>=0&&e<DAYS)return {p:"experiment",n:e+1};
-    if(e>=DAYS)return {p:"after",n:e+1};
+    if(COHORT&&e>=0&&e<DAYS)return {p:"experiment",n:e+1};
+    if(e>=(COHORT?DAYS:0))return {p:"after",n:e+1};
     var b=dayDiff(d,BASE_START);
     if(b>=0)return {p:"baseline",n:b+1};
     return {p:"test",n:0};
   }
   function nightName(k){var d=fromKey(k),ph=phaseOf(d);
-    return ph.p==="experiment"?"day "+ph.n:ph.p==="baseline"?"baseline "+ph.n:ph.p==="test"?"test · "+fmtMD(d):"after · "+fmtMD(d)}
+    return ph.p==="experiment"?"day "+ph.n:ph.p==="baseline"?"baseline "+ph.n:ph.p==="test"?"test · "+fmtMD(d):"night "+ph.n}
 
   function windowNow(now){
     var p=S.bedtime.split(":"),bh=+p[0],bm=+p[1];
@@ -411,54 +467,85 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
     var now=new Date(),w=windowNow(now),hr=now.getHours();
     var tonight=phaseOf(w.start);
     var st="",big="",sub="",ring=0;
-    if(tonight.p==="experiment"){
+    if(tonight.p==="experiment"||tonight.p==="after"){
       if(w.phase!=="during"&&hr>=4&&hr<12){st="";big="good morning";sub=(morningDone(cur.mk)?"have a beautiful, blessed day. ":"don't forget to check in this morning. ")+"your quiet hour starts at "+fmtClock(w.start)+" tonight.";ring=0}
       else if(w.phase==="before"){var left=w.start-now;st="quiet hour in";big=fmtDur(left);sub="phones off at "+fmtClock(w.start)+".";ring=left<3600000?1-left/3600000:0}
       else if(w.phase==="during"){st="phone off, tune in";big=fmtDur(w.bed-now);sub="left in your quiet hour. bed at "+fmtClock(w.bed)+".";ring=(now-w.start)/3600000}
       else{st="you made it";big="good night";sub="rest well. check in when you wake up.";ring=1}
     }else if(tonight.p==="baseline"){
       var logged=baselineLogged();
-      ring=logged/BASE_N;
+      ring=logged/baseN();
       if(hr>=4&&hr<12){st="";big="good morning";sub=morningDone(cur.mk)?"have a beautiful, blessed day.":"don't forget to check in this morning to track your baseline sleep score."}
-      else{st="baseline week";big="night "+tonight.n;sub="live your normal evening, phone and all. check in before bed. the experiment starts "+fmtShort(EXP_START)+"."}
+      else{st="baseline week";big="night "+tonight.n;sub="live your normal evening, phone and all. check in before bed. phone-free nights start "+fmtShort(EXP_START)+"."}
     }else if(tonight.p==="test"){
       st="getting ready";big=Math.max(0,dayDiff(BASE_START,now))+" days";sub="your baseline week starts "+fmtShort(BASE_START)+".";ring=0;
-    }else{
-      st="all done";big="thank you";sub="the boring experiment has wrapped. see your results in insights and submit them.";ring=1;
     }
     $("state").textContent=st;$("big").textContent=big;$("sub").textContent=sub;setRing(ring);
   }
 
-  function baselineLogged(){var c=0;for(var i=0;i<BASE_N;i++){if(morningDone(key(addDays(BASE_START,i))))c++}return c}
+  function hasBadge(){return COHORT&&Object.keys(S.days).some(function(k){return phaseOf(fromKey(k)).p==="experiment"})}
+  function points(){return hasBadge()?BADGE_POINTS:0}
+  var MEDAL='<svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="6"/><path d="M8.5 9.2L6 3h4l2 4 2-4h4l-2.5 6.2"/><path d="M12 11.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/></svg>';
+  function baselineLogged(){var c=0;for(var i=0;i<baseN();i++){if(morningDone(key(addDays(BASE_START,i))))c++}return c}
 
-  function renderDots(target,popKey){
-    var now=new Date(),tonight=phaseOf(now);
-    var dots=target,base=tonight.p==="baseline"||tonight.p==="test";
-    dots.innerHTML="";dots.className="dots"+(base?" base":"");
-    var kept=0,partly=0;
-    var n=base?BASE_N:DAYS,start=base?BASE_START:EXP_START;
-    for(var i=0;i<n;i++){
-      var k=key(addDays(start,i)),m=entry(k).morning,s=el("span");
-      if(base){if(morningDone(k))s.className="logged"}
-      else{var v=m&&m.kept;if(v==="yes"){s.className="full";kept++}else if(v==="partly"){s.className="half";partly++}}
-      if(k===cur.ek)s.classList.add("today");
-      if(popKey===k)s.classList.add("pop");
-      dots.appendChild(s);
-    }
-    return {base:base,kept:kept,partly:partly};
+  var MONTHS=["january","february","march","april","may","june","july","august","september","october","november","december"];
+  function monthOf(k){var d=fromKey(k);return new Date(d.getFullYear(),d.getMonth(),1)}
+  function weekOf(k){var d=fromKey(k);return addDays(d,-d.getDay())}
+  function dayCell(dt,popKey,r){
+    var k=key(dt),m=entry(k).morning,ph=phaseOf(dt),s=el("span",null,String(dt.getDate()));
+    if(m&&m.kept==="yes"){s.className="full";r.kept++}
+    else if(m&&m.kept==="partly"){s.className="half";r.partly++}
+    else if(ph.p==="baseline"&&morningDone(k)){s.className="logged";r.base++}
+    if(k>cur.ek)s.classList.add("future");
+    if(k===cur.ek)s.classList.add("today");
+    if(popKey===k)s.classList.add("pop");
+    return s;
+  }
+  var WD=["s","m","t","w","t","f","s"];
+  function renderMonth(target,mDate,popKey){
+    target.innerHTML="";target.className="cal";
+    WD.forEach(function(w){target.appendChild(el("b",null,w))});
+    var y=mDate.getFullYear(),mo=mDate.getMonth(),first=new Date(y,mo,1),n=new Date(y,mo+1,0).getDate(),r={kept:0,partly:0,base:0};
+    for(var i=0;i<first.getDay();i++)target.appendChild(el("span","blank"));
+    for(var d=1;d<=n;d++)target.appendChild(dayCell(new Date(y,mo,d),popKey,r));
+    return r;
+  }
+  function renderWeek(target,ws,popKey){
+    target.innerHTML="";target.className="cal";var r={kept:0,partly:0,base:0};
+    WD.forEach(function(w){target.appendChild(el("b",null,w))});
+    for(var i=0;i<7;i++)target.appendChild(dayCell(addDays(ws,i),popKey,r));
+    return r;
+  }
+  function legendInto(lg,showBase){
+    lg.innerHTML="";
+    var items=[["var(--lav)","kept"],["linear-gradient(90deg,var(--rust) 50%,transparent 50%)","partly"]];
+    if(showBase)items.push(["var(--muted)","baseline logged"]);
+    items.forEach(function(x){var a=el("span"),i=el("i");i.style.background=x[0];if(x[1]==="partly")i.style.border="1px solid var(--rust)";a.appendChild(i);a.appendChild(document.createTextNode(x[1]));lg.appendChild(a)});
   }
 
   function renderStreak(popKey){
-    var r=renderDots($("dots"),popKey),lg=$("legend");lg.innerHTML="";
-    if(r.base){
-      $("streakText").textContent="baseline nights logged: "+baselineLogged()+" of "+BASE_N;
-      $("streakNote").textContent="experiment starts "+fmtMD(EXP_START);
-      var a=el("span");var i=el("i");i.style.background="var(--muted)";a.appendChild(i);a.appendChild(document.createTextNode("morning check-in done"));lg.appendChild(a);
+    var thisWeek=weekOf(cur.ek);
+    if(!S.week)S.week=thisWeek;
+    var r=renderWeek($("dots"),S.week,popKey),isThis=key(S.week)===key(thisWeek);
+    $("monthName").textContent=isThis?"this week":fmtMD(S.week)+"–"+fmtMD(addDays(S.week,6));
+    $("mNext").disabled=S.week>=thisWeek;
+    var ph=phaseOf(fromKey(cur.ek)),T=totals();
+    if(ph.p==="baseline"||ph.p==="test"){
+      $("streakText").textContent="baseline nights logged: "+baselineLogged()+" of "+baseN();
+      $("streakNote").textContent="phone-free starts "+fmtMD(EXP_START);
     }else{
-      $("streakText").textContent="you've kept your quiet hour "+r.kept+" of "+DAYS+" nights";
-      $("streakNote").textContent=r.partly?r.partly+" partly":"";
-      [["var(--lav)","kept"],["linear-gradient(90deg,var(--rust) 50%,transparent 50%)","partly"]].forEach(function(x){var a=el("span"),i=el("i");i.style.background=x[0];if(x[1]==="partly")i.style.border="1px solid var(--rust)";a.appendChild(i);a.appendChild(document.createTextNode(x[1]));lg.appendChild(a)});
+      $("streakText").textContent=r.kept+" night"+(r.kept===1?"":"s")+" kept "+(isThis?"this week":"that week")+(r.partly?" · "+r.partly+" partly":"");
+      $("streakNote").textContent=T.streak?T.streak+"-night streak":"";
     }
+    legendInto($("legend"),r.base>0);
+  }
+  function renderMonthCard(){
+    if(!S.imonth)S.imonth=monthOf(cur.ek);
+    var r=renderMonth($("calM"),S.imonth),mname=MONTHS[S.imonth.getMonth()];
+    $("iMonth").textContent=mname+(S.imonth.getFullYear()!==new Date().getFullYear()?" "+S.imonth.getFullYear():"");
+    $("iNext").disabled=S.imonth>=monthOf(cur.ek);
+    $("iMonthText").textContent=r.kept+" night"+(r.kept===1?"":"s")+" kept in "+mname+(r.partly?" · "+r.partly+" partly":"");
+    legendInto($("iLegend"),r.base>0);
   }
 
   var ICON={
@@ -489,8 +576,8 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
     var hr=new Date().getHours(),nm=S.name.trim();
     $("greet").textContent=(hr>=4&&hr<12?"good morning":hr<17&&hr>=12?"good afternoon":"good evening")+(nm?", "+nm.toLowerCase():"");
     var ph=phaseOf(new Date()),pill=$("phasePill");
-    pill.className="pill"+(ph.p==="experiment"?"":" base");
-    pill.textContent=ph.p==="experiment"?"the boring experiment · day "+ph.n+" of "+DAYS:ph.p==="baseline"?"baseline week · night "+ph.n+" of "+BASE_N:ph.p==="test"?"baseline starts "+fmtMD(BASE_START):"the boring experiment · finished";
+    pill.className="pill"+(ph.p==="experiment"||ph.p==="after"?"":" base");
+    pill.textContent=ph.p==="experiment"?"the boring experiment · day "+ph.n+" of "+DAYS:ph.p==="baseline"?"baseline week · night "+ph.n+" of "+baseN():ph.p==="test"?"baseline starts "+fmtMD(BASE_START):"your quiet hours · "+totals().kept+(totals().kept===1?" night kept":" nights kept")+(points()?" · "+points()+" pts":"");
     renderHero();renderCards();renderStreak();
   }
 
@@ -523,7 +610,8 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
   function closeFlow(){$("flow").hidden=true;document.documentElement.style.overflow="";F=null;renderToday();renderInsights()}
   function isPast(){return F.k!==(F.kind==="evening"?cur.ek:cur.mk)}
   function ctxLine(){var ph=phaseOf(fromKey(F.k)),d=fromKey(F.k);
-    if(isPast())return (F.kind==="evening"?"evening of "+fmtShort(d):"morning after "+fmtShort(d))+" · "+(ph.p==="experiment"?"day "+ph.n:ph.p==="baseline"?"baseline night "+ph.n:"test");
+    if(isPast()&&!COHORT)return F.kind==="evening"?"evening of "+fmtShort(d):"morning after "+fmtShort(d);
+    if(isPast())return (F.kind==="evening"?"evening of "+fmtShort(d):"morning after "+fmtShort(d))+" · "+(ph.p==="experiment"?"day "+ph.n:ph.p==="baseline"?"baseline night "+ph.n:ph.p==="after"?"night "+ph.n:"test");
     return (F.kind==="evening"?"evening · ":"morning · about last night · ")+(ph.p==="experiment"?"day "+ph.n:ph.p==="baseline"?"baseline night "+ph.n:fmtMD(fromKey(F.k)))}
   function flowTop(inner,showBack){
     var top=el("div","flowtop");
@@ -583,7 +671,7 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
       var m={slept:A.slept||"",woke:A.woke||"",wakeups:A.wakeups||null,refreshed:A.refreshed||null};
       if(A.kept)m.kept=A.kept;
       upsert(F.k,"morning",m);
-      if(ph.p==="experiment"){dots=true;title=A.kept==="yes"?"you kept your quiet hour.":A.kept==="partly"?"partly counts.":"thanks for being honest.";msg=A.kept==="no"?"tonight's a new night. have a beautiful, blessed day.":"have a beautiful, blessed day."}
+      if(ph.p==="experiment"||ph.p==="after"){dots=true;title=A.kept==="yes"?"you kept your quiet hour.":A.kept==="partly"?"partly counts.":"thanks for being honest.";msg=A.kept==="no"?"tonight's a new night. have a beautiful, blessed day.":"have a beautiful, blessed day."}
       else{title="baseline night logged.";msg="have a beautiful, blessed day.";if(!still)confetti(40)}
     }
     if(isPast()){title=F.kind==="evening"?"evening updated.":"morning updated.";msg="saved to "+nightName(F.k)+". your streak and insights are updated."}
@@ -591,7 +679,7 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
     var ck=el("div","check");ck.innerHTML=ICON.check;inner.appendChild(ck);
     inner.appendChild(el("h2","q",title));
     inner.appendChild(el("p","sub",msg));
-    if(dots){var d=el("div","dots");inner.appendChild(d);setTimeout(function(){renderDots(d,F&&F.k)},still?0:300)}
+    if(dots){var d=el("div","cal"),fk=F.k;inner.appendChild(d);setTimeout(function(){renderWeek(d,weekOf(fk),fk)},still?0:300)}
     var b=el("button","btn wide","done");b.type="button";b.addEventListener("click",function(){inner.className="inner";closeFlow()});inner.appendChild(b);
   }
   function reduced(){return !!(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)}
@@ -637,10 +725,20 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
   // ---- insights ----
   function sleepHrs(m){if(!m||!m.slept||!m.woke)return null;var d=toMin(m.woke)-toMin(m.slept);if(d<=0)d+=1440;if(d<120||d>16*60)return null;return d/60}
   function avg(a){a=a.filter(function(x){return x!=null&&!isNaN(x)});return a.length?a.reduce(function(s,x){return s+x},0)/a.length:null}
-  function agg(phase){
+  function agg(phase){return aggWhere(function(k){return phaseOf(fromKey(k)).p===phase})}
+  function recent(n){var set={},last=fromKey(cur.mk);for(var i=0;i<n;i++)set[key(addDays(last,-i))]=1;return function(k){return !!set[k]&&phaseOf(fromKey(k)).p!=="test"}}
+  function totals(){
+    var kept=0,partly=0;
+    Object.keys(S.days).forEach(function(k){var m=S.days[k].morning;if(!m)return;if(m.kept==="yes")kept++;if(m.kept==="partly")partly++});
+    var streak=0,d=fromKey(cur.mk);
+    if(!(entry(key(d)).morning||{}).kept)d=addDays(d,-1);
+    while(true){var v=(entry(key(d)).morning||{}).kept;if(v==="yes"||v==="partly"){streak++;d=addDays(d,-1)}else break}
+    return {kept:kept,partly:partly,streak:streak};
+  }
+  function aggWhere(fn){
     var r={sleep:[],wake:[],ref:[],focus:[],mood:[],energy:[],kept:0,partly:0,nights:0};
     Object.keys(S.days).forEach(function(k){
-      if(phaseOf(fromKey(k)).p!==phase)return;
+      if(!fn(k))return;
       var e=S.days[k],m=e.morning,ev=e.evening;
       if(m||ev)r.nights++;
       if(m){r.sleep.push(sleepHrs(m));if(m.wakeups!=null&&m.wakeups!=="")r.wake.push(m.wakeups==="3+"?3:+m.wakeups);if(m.refreshed)r.ref.push(+m.refreshed);if(m.kept==="yes")r.kept++;if(m.kept==="partly")r.partly++}
@@ -669,48 +767,47 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
     return "your averages will show up here after your first check-ins.";
   }
   function renderInsights(){
-    var b=agg("baseline"),x=agg("experiment"),show=x.nights?x:b;
+    var b=agg("baseline"),x=agg("experiment"),nowP=phaseOf(new Date()).p,isAfter=nowP==="after";
+    var rec=isAfter?aggWhere(recent(30)):null;
+    var show=isAfter&&rec.nights?rec:x.nights?x:b,showLbl=isAfter&&rec.nights?"last 30 nights":x.nights?"experiment":isAfter?"last 30 nights":"baseline week";
+    $("insH").textContent=isAfter?"your quiet hours":"your results";
+    $("ptsVal").textContent=String(points());
+    var bl=$("badgeList");bl.innerHTML="";
+    if(hasBadge()){var bd=el("div","badge");bd.innerHTML='<div class="medal">'+MEDAL+'</div>';var bt=el("div");bt.appendChild(el("h3",null,"i survived the boring experiment (vol 2)"));bt.appendChild(el("p","note","+"+BADGE_POINTS+" points"));bd.appendChild(bt);bl.appendChild(bd)}
+    else bl.appendChild(el("p","note","no badges yet. keep your quiet hour going: new ways to earn points are coming."));
+    renderMonthCard();
+    $("submitCard").hidden=!COHORT;
+    $("submitH").textContent=isAfter?"submit your boring experiment results":"share your results";
     var t=$("tiles");t.innerHTML="";
-    if(x.nights||phaseOf(new Date()).p==="experiment"){
-      var kt=el("div","tile kept");kt.appendChild(el("span","eyebrow","quiet hours kept"));
-      var v=el("span","v",String(x.kept));v.appendChild(el("small",null,"of "+DAYS));kt.appendChild(v);
-      kt.appendChild(el("span","d",x.partly?x.partly+" partly kept":"keep going"));t.appendChild(kt);
+    if(isAfter||nowP==="experiment"){
+      var T=totals(),kt0=el("div","tile kept");kt0.appendChild(el("span","eyebrow","quiet hours kept"));
+      var v0=el("span","v",String(T.kept));v0.appendChild(el("small",null,"nights total"));kt0.appendChild(v0);
+      kt0.appendChild(el("span","d",T.streak?"current streak: "+T.streak+" night"+(T.streak===1?"":"s"):"start a new streak tonight"));t.appendChild(kt0);
     }
     METRICS.forEach(function(mt){
       var tile=el("div","tile");tile.appendChild(el("span","eyebrow","avg "+mt.label));
       var val=show[mt.k],v=el("span","v",mt.k==="sleep"?fmtHM(val):f1(val));
       if(mt.unit&&val!=null)v.appendChild(el("small",null,mt.unit));tile.appendChild(v);
-      var dl="baseline week";
-      if(x.nights){var bv=b[mt.k];
-        if(bv==null)dl="experiment";
-        else{var dd=val==null?null:val-bv;dl="baseline "+(mt.k==="sleep"?fmtHM(bv):f1(bv))+(dd==null?"":" · "+(mt.diff?mt.diff(dd):(dd>0?"+":"")+f1(dd)))}}
+      var dl=showLbl;
+      if(show!==b){var bv=b[mt.k];
+        if(bv!=null){var dd=val==null?null:val-bv;dl=showLbl+" · baseline "+(mt.k==="sleep"?fmtHM(bv):f1(bv))+(dd==null?"":" · "+(mt.diff?mt.diff(dd):(dd>0?"+":"")+f1(dd)))}}
       tile.appendChild(el("span","d",dl));
       t.appendChild(tile);
     });
-    var tb=$("cmp");tb.innerHTML="";
-    var hr=el("tr");["","baseline","experiment","change"].forEach(function(h){hr.appendChild(el("th",null,h))});tb.appendChild(hr);
-    METRICS.forEach(function(mt){
-      var tr=el("tr"),bv=b[mt.k],xv=x[mt.k];
-      tr.appendChild(el("td",null,mt.label));
-      tr.appendChild(el("td",null,bv==null?"—":mt.fmt(bv)+(mt.unit&&mt.k!=="sleep"?"":"")));
-      tr.appendChild(el("td",null,xv==null?"—":mt.fmt(xv)));
-      var ch="—";if(bv!=null&&xv!=null){var d=xv-bv;ch=mt.diff?mt.diff(d):(d>0?"+":"")+f1(d)}
-      tr.appendChild(el("td","ch",ch));tb.appendChild(tr);
-    });
     renderLog();
     var ss=$("submitSteps");ss.innerHTML="";
-    ["after your final morning check-in on "+fmtShort(addDays(EXP_START,DAYS))+", tap copy my results.","tap submit on form and paste them in. your averages are included."].forEach(function(s){ss.appendChild(el("li",null,s))});
+    (isAfter?["haven't submitted yet? tap copy my results.","tap submit on form and paste them in. your averages are included."]:["after your final morning check-in on "+fmtShort(addDays(EXP_START,DAYS))+", tap copy my results.","tap submit on form and paste them in. your averages are included."]).forEach(function(s){ss.appendChild(el("li",null,s))});
   }
   function renderLog(){
     var ul=$("log");ul.innerHTML="";
     var set={};Object.keys(S.days).forEach(function(k){set[k]=1});
-    var stop=dayDiff(new Date(),addDays(EXP_START,DAYS))>0?addDays(EXP_START,DAYS-1):fromKey(cur.ek);
+    var stop=fromKey(cur.ek);
     for(var d0=new Date(BASE_START);d0<=stop;d0=addDays(d0,1))set[key(d0)]=1;
     var keys=Object.keys(set).filter(function(k){return k<=cur.ek}).sort().reverse();
     if(!keys.length){var li0=el("li");li0.style.display="block";li0.appendChild(el("p","empty","your first check-in will show up here."));ul.appendChild(li0);return}
     keys.forEach(function(k){
       var e=S.days[k]||{},li=el("li"),d=el("div","d");
-      var nn=el("div","n",nightName(k));nn.appendChild(el("div",null,fmtShort(fromKey(k))));li.appendChild(nn);
+      var nn=el("div","n",COHORT?nightName(k):fmtShort(fromKey(k)));if(COHORT)nn.appendChild(el("div",null,fmtShort(fromKey(k))));li.appendChild(nn);
       var ev=e.evening,m=e.morning;
       if(ev&&ev.focus!=null){d.appendChild(el("div",null,"focus "+ev.focus+" · mood "+ev.mood+" · energy "+ev.energy+" (of 6)"));if(ev.note)d.appendChild(el("i",null,ev.note))}
       if(m){
@@ -744,6 +841,10 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
     try{navigator.clipboard.writeText(t).then(function(){$("xToast").textContent="copied. now tap submit on form and paste it in."},fb)}catch(e){fb()}
   });
 
+  $("mPrev").addEventListener("click",function(){S.week=addDays(S.week,-7);renderStreak()});
+  $("mNext").addEventListener("click",function(){S.week=addDays(S.week,7);renderStreak()});
+  $("iPrev").addEventListener("click",function(){S.imonth=new Date(S.imonth.getFullYear(),S.imonth.getMonth()-1,1);renderMonthCard()});
+  $("iNext").addEventListener("click",function(){S.imonth=new Date(S.imonth.getFullYear(),S.imonth.getMonth()+1,1);renderMonthCard()});
   $("pastLink").addEventListener("click",function(){showView("vInsights");$("nightsFold").open=true;setTimeout(function(){try{$("nightsFold").scrollIntoView({behavior:reduced()?"auto":"smooth",block:"start"})}catch(e){}},50)});
   // ---- tabs ----
   var tabs=document.querySelectorAll(".tabbar button");
@@ -773,26 +874,27 @@ details.fold[open]>summary .chev{transform:rotate(180deg)}
 
   function renderTimeline(){
     var tl=$("timeline");tl.innerHTML="";
-    var lastBase=addDays(EXP_START,-1),lastExp=addDays(EXP_START,DAYS-1),final=addDays(EXP_START,DAYS);
-    [["baseline week",fmtMD(BASE_START)+"–"+fmtMD(lastBase),"live your normal evenings. check in morning and night so we have your \"before.\""],
-     ["the experiment",fmtMD(EXP_START)+"–"+fmtMD(lastExp),"phone off an hour before bed. check in morning and night."],
-     ["wrap up",fmtMD(final),"last morning check-in, then submit your results."]].forEach(function(r){
-      var li=el("li"),b=el("b",null,r[0]);b.appendChild(el("span",null,r[1]));li.appendChild(b);li.appendChild(el("span",null,r[2]));tl.appendChild(li);
+    [["evening","check in before your quiet hour: how focused, calm and energized you felt today."],
+     ["quiet hour","turn off screens at least one hour before bed."],
+     ["morning","log your sleep: when you fell asleep, when you woke up and how rested you feel."]].forEach(function(r){
+      var li=el("li");li.appendChild(el("b",null,r[0]));li.appendChild(el("span",null,r[1]));tl.appendChild(li);
     });
-    var ph=phaseOf(new Date());
-    $("wStarts").textContent=ph.p==="test"?"baseline week starts "+fmtShort(BASE_START)+". get ready.":ph.p==="baseline"?"baseline week is on: night "+ph.n+" of "+BASE_N+". the experiment starts "+fmtShort(EXP_START)+".":ph.p==="experiment"?"the experiment has started. today is day "+ph.n+" of "+DAYS+". jump in tonight.":"the boring experiment has wrapped. thank you for being part of it.";
+    $("wStarts").textContent="start whenever you're ready. tonight works.";
   }
   function openWelcome(){renderTimeline();$("wName").value=S.name;$("wBed").value=S.bedtime;$("welcome").hidden=false;lockScroll(true);try{$("welcome").scrollTop=0}catch(e){}}
   $("wGo").addEventListener("click",function(){
     var n=$("wName").value.trim(),b=$("wBed").value;
     if(n){S.name=n;save("name",n)}if(b){S.bedtime=b;save("bedtime",b)}
-    save("welcomed2",true);$("welcome").hidden=true;lockScroll(false);renderToday();
+    if(!COHORT&&!Object.keys(S.days).length){START=key(sod(new Date()));save("start",START);setCalendar()}
+    save("welcomed2",true);$("welcome").hidden=true;lockScroll(false);renderToday();renderInsights();
   });
 
   // ---- start ----
   function tick(){var k=keysNow();if(k.ek!==cur.ek||k.mk!==cur.mk){cur=k;renderToday()}else renderHero()}
   cur=keysNow();renderToday();renderIdeas();renderInsights();
   if(!load("welcomed2",false))openWelcome();
+  else if(hasBadge()&&!load("badgeSeen",false)){$("badgeSheet").hidden=false;lockScroll(true);setTimeout(function(){if(!reduced())confetti(160);try{if(navigator.vibrate)navigator.vibrate([60,40,140])}catch(e){}},400)}
+  $("bGo").addEventListener("click",function(){save("badgeSeen",true);$("badgeSheet").hidden=true;lockScroll(false)});
   setInterval(tick,1000);
 })();
 </script>
